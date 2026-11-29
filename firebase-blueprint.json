@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Public storefront configuration, branding, marquee, products, pricing, and contact links for Hạ Nhiên Thư.",
+      "type": "object",
+      "properties": {
+        "shopName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "slogan": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "marqueeText": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "heroImageUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "heroSubtitle": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "facebookLink": { "type": "string", "maxLength": 300 },
+        "zaloPhone": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "contactEmail": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "web3formsAccessKey": { "type": "string", "maxLength": 120 },
+        "mixFeeEnabled": { "type": "boolean" },
+        "mixFeeAmount": { "type": "number" },
+        "roundCookies": { "type": "array" },
+        "packs": { "type": "array" },
+        "shapeCookies": { "type": "array" },
+        "sweetMixBag": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "shopName",
+        "slogan",
+        "marqueeText",
+        "heroImageUrl",
+        "heroSubtitle",
+        "facebookLink",
+        "zaloPhone",
+        "contactEmail",
+        "web3formsAccessKey",
+        "mixFeeEnabled",
+        "mixFeeAmount",
+        "roundCookies",
+        "packs",
+        "shapeCookies",
+        "sweetMixBag",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer cookie order stored in Cloud Firestore with strict schema validation and PII protection.",
+      "type": "object",
+      "properties": {
+        "orderCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32,
+          "pattern": "^HNT-[0-9]{8}-[A-Z0-9]{4}$"
+        },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerPhone": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "customerEmail": { "type": "string", "maxLength": 120 },
+        "deliveryMethod": {
+          "type": "string",
+          "enum": ["Giao hàng", "Tự đến lấy"]
+        },
+        "deliveryAddress": { "type": "string", "maxLength": 300 },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Thanh toán khi nhận hàng (COD)", "Chuyển khoản ngân hàng"]
+        },
+        "preferredTime": { "type": "string", "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 500 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Chờ thanh toán",
+            "Chờ xác nhận",
+            "Đã xác nhận",
+            "Đang chuẩn bị",
+            "Đang giao",
+            "Hoàn thành",
+            "Đã hủy"
+          ]
+        },
+        "emailSent": { "type": "boolean" },
+        "emailError": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderCode",
+        "customerName",
+        "customerPhone",
+        "customerEmail",
+        "deliveryMethod",
+        "deliveryAddress",
+        "paymentMethod",
+        "preferredTime",
+        "note",
+        "items",
+        "subtotal",
+        "totalAmount",
+        "status",
+        "emailSent",
+        "emailError",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Admin authorization record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/storeConfig/{configId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Public storefront menu, prices, branding, and settings document (typically configId='main')."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders collection. Guests may create validated orders; only Admin may read, list, update status, or delete."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin allowlist documents keyed by UID."
+    }
+  }
+}

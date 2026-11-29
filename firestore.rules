@@ -1,0 +1,146 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global safety net (default deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'nhthuw.1309@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidStoreConfig(data) {
+      return data.keys().hasAll([
+          'shopName', 'slogan', 'marqueeText', 'heroImageUrl', 'heroSubtitle',
+          'facebookLink', 'zaloPhone', 'contactEmail', 'web3formsAccessKey',
+          'mixFeeEnabled', 'mixFeeAmount', 'roundCookies', 'packs',
+          'shapeCookies', 'sweetMixBag', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shopName', 'slogan', 'marqueeText', 'heroImageUrl', 'heroSubtitle',
+          'facebookLink', 'zaloPhone', 'contactEmail', 'web3formsAccessKey',
+          'mixFeeEnabled', 'mixFeeAmount', 'roundCookies', 'packs',
+          'shapeCookies', 'sweetMixBag', 'updatedAt'
+        ]) &&
+        data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 80 &&
+        data.slogan is string && data.slogan.size() >= 1 && data.slogan.size() <= 160 &&
+        data.marqueeText is string && data.marqueeText.size() >= 1 && data.marqueeText.size() <= 400 &&
+        data.heroImageUrl is string && data.heroImageUrl.size() >= 1 && data.heroImageUrl.size() <= 500 &&
+        data.heroSubtitle is string && data.heroSubtitle.size() >= 1 && data.heroSubtitle.size() <= 400 &&
+        data.facebookLink is string && data.facebookLink.size() <= 300 &&
+        data.zaloPhone is string && data.zaloPhone.size() >= 8 && data.zaloPhone.size() <= 20 &&
+        data.contactEmail is string && data.contactEmail.size() >= 5 && data.contactEmail.size() <= 120 &&
+        data.web3formsAccessKey is string && data.web3formsAccessKey.size() <= 120 &&
+        data.mixFeeEnabled is bool &&
+        data.mixFeeAmount is number && data.mixFeeAmount >= 0 && data.mixFeeAmount <= 1000000 &&
+        data.roundCookies is list && data.roundCookies.size() >= 1 && data.roundCookies.size() <= 20 && data.roundCookies[0] is map &&
+        data.packs is list && data.packs.size() >= 1 && data.packs.size() <= 10 && data.packs[0] is map &&
+        data.shapeCookies is list && data.shapeCookies.size() >= 1 && data.shapeCookies.size() <= 20 && data.shapeCookies[0] is map &&
+        data.sweetMixBag is map &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderCode', 'customerName', 'customerPhone', 'customerEmail',
+          'deliveryMethod', 'deliveryAddress', 'paymentMethod', 'preferredTime', 'note',
+          'items', 'subtotal', 'totalAmount', 'status',
+          'emailSent', 'emailError', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderCode', 'customerName', 'customerPhone', 'customerEmail',
+          'deliveryMethod', 'deliveryAddress', 'paymentMethod', 'preferredTime', 'note',
+          'items', 'subtotal', 'totalAmount', 'status',
+          'emailSent', 'emailError', 'createdAt', 'updatedAt'
+        ]) &&
+        data.orderCode is string && data.orderCode.size() >= 8 && data.orderCode.size() <= 32 && data.orderCode.matches('^HNT-[0-9]{8}-[A-Z0-9]{4}$') &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.customerPhone is string && data.customerPhone.size() >= 8 && data.customerPhone.size() <= 30 &&
+        data.customerEmail is string && data.customerEmail.size() <= 120 &&
+        data.deliveryMethod in ['Giao hàng', 'Tự đến lấy'] &&
+        data.deliveryAddress is string && data.deliveryAddress.size() <= 300 && (data.deliveryMethod == 'Tự đến lấy' || data.deliveryAddress.size() >= 4) &&
+        data.paymentMethod in ['Thanh toán khi nhận hàng (COD)', 'Chuyển khoản ngân hàng'] &&
+        data.preferredTime is string && data.preferredTime.size() <= 120 &&
+        data.note is string && data.note.size() <= 500 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 30 && data.items[0] is map &&
+        data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 100000000 &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 100000000 &&
+        data.status in ['Chờ thanh toán', 'Chờ xác nhận', 'Đã xác nhận', 'Đang chuẩn bị', 'Đang giao', 'Hoàn thành', 'Đã hủy'] &&
+        data.emailSent is bool &&
+        data.emailError is string && data.emailError.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Connection health check
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+
+    // Admin UID registry (read self only)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Public storefront catalog & branding config
+    match /storeConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(configId) && isValidStoreConfig(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(configId) && isValidStoreConfig(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Customer orders (guest create only; admin full access; single-use email status ack)
+    match /orders/{orderId} {
+      allow get: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        (
+          (incoming().paymentMethod == 'Thanh toán khi nhận hàng (COD)' && incoming().status == 'Chờ xác nhận') ||
+          (incoming().paymentMethod == 'Chuyển khoản ngân hàng' && incoming().status == 'Chờ thanh toán')
+        ) &&
+        incoming().emailSent == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().status in ['Chờ xác nhận', 'Chờ thanh toán'] &&
+            existing().emailSent == false &&
+            incoming().emailSent == true &&
+            incoming().emailError == '' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['emailSent', 'emailError', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+  }
+}
